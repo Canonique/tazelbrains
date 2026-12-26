@@ -21,6 +21,11 @@
   ]]></description>
 
   <change-notes><![CDATA[
+    <p>0.1.0-alpha.2:</p>
+    <ul>
+      <li>The icon is Tazel's leopard.</li>
+      <li>The plugin's file holds its license.</li>
+    </ul>
     <p>0.1.0-alpha.1, the first release:</p>
     <ul>
       <li>Project files: highlighting, brace matching, commenting and folding.</li>
