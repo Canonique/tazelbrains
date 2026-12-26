@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Progmasoft <support@progmasoft.com>
+// SPDX-FileCopyrightText: 2026 Canonique <contact@canonique.co>
 // SPDX-License-Identifier: MIT
 
 package co.canonique.tazelbrains.lang
@@ -15,31 +16,50 @@ class TazelTokenType(debugName: String) : IElementType(debugName, TazelScriptLan
 /** The tokens of [TazelScriptLexer]: enough of C# for highlighting and for finding target declarations. */
 object TazelTokenTypes {
     @JvmField val LINE_COMMENT = TazelTokenType("LINE_COMMENT")
+
     @JvmField val BLOCK_COMMENT = TazelTokenType("BLOCK_COMMENT")
 
     /** A preprocessor or script directive line: `#r`, `#load`, `#if`, `#nullable`, ... */
     @JvmField val DIRECTIVE = TazelTokenType("DIRECTIVE")
+
     @JvmField val STRING = TazelTokenType("STRING")
+
     @JvmField val CHARACTER = TazelTokenType("CHARACTER")
+
     @JvmField val NUMBER = TazelTokenType("NUMBER")
+
     @JvmField val IDENTIFIER = TazelTokenType("IDENTIFIER")
+
     @JvmField val KEYWORD = TazelTokenType("KEYWORD")
+
     @JvmField val LPAREN = TazelTokenType("LPAREN")
+
     @JvmField val RPAREN = TazelTokenType("RPAREN")
+
     @JvmField val LBRACE = TazelTokenType("LBRACE")
+
     @JvmField val RBRACE = TazelTokenType("RBRACE")
+
     @JvmField val LBRACKET = TazelTokenType("LBRACKET")
+
     @JvmField val RBRACKET = TazelTokenType("RBRACKET")
+
     @JvmField val DOT = TazelTokenType("DOT")
+
     @JvmField val COMMA = TazelTokenType("COMMA")
+
     @JvmField val SEMICOLON = TazelTokenType("SEMICOLON")
+
     @JvmField val OPERATOR = TazelTokenType("OPERATOR")
 
     @JvmField val WHITE_SPACE: IElementType = TokenType.WHITE_SPACE
+
     @JvmField val BAD_CHARACTER: IElementType = TokenType.BAD_CHARACTER
 
     @JvmField val COMMENTS = TokenSet.create(LINE_COMMENT, BLOCK_COMMENT)
+
     @JvmField val STRINGS = TokenSet.create(STRING, CHARACTER)
+
     @JvmField val WHITESPACES = TokenSet.create(WHITE_SPACE)
 
     /**

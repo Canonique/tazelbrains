@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Progmasoft <support@progmasoft.com>
+// SPDX-FileCopyrightText: 2026 Canonique <contact@canonique.co>
 // SPDX-License-Identifier: MIT
 
 package co.canonique.tazelbrains.protocol
@@ -15,12 +16,7 @@ import java.nio.file.Path
  * One entry of a JSON compilation database (`compile_commands.json`), as `tazel ide compdb` writes it:
  * `{"directory": "<module root>", "file": "lib/util.c", "arguments": [...], "output": "..."}`.
  */
-data class CompileCommand(
-    val directory: String,
-    val file: String,
-    val arguments: List<String>,
-    val output: String?,
-) {
+data class CompileCommand(val directory: String, val file: String, val arguments: List<String>, val output: String?) {
     /** The source file as an absolute path, or null when the entry's paths are not valid on this host. */
     fun resolvedFile(): Path? = try {
         Path.of(directory).resolve(file).normalize()
@@ -56,8 +52,8 @@ data class CompileCommand(
 
 /** Reads a JSON compilation database. */
 object CompileCommands {
-    /** The largest database read: 256 MiB of text. A larger one is refused, not truncated. */
-    const val MAX_CHARS: Long = 256L * 1024 * 1024
+    /** The largest database read: 64 Mi characters. A larger one is refused, not truncated. */
+    const val MAX_CHARS: Long = 64L * 1024 * 1024
 
     /**
      * The entries of [json]. An entry without `directory` or `file`, or without either `arguments` or `command`, is
@@ -106,20 +102,27 @@ object CompileCommands {
                     word.append(command, index + 1, end)
                     index = end
                 }
+
                 c == '"' -> {
                     inWord = true
                     index++
                     while (index < command.length && command[index] != '"') {
-                        if (command[index] == '\\' && index + 1 < command.length && command[index + 1] in "\"\\$`") index++
+                        if (command[index] == '\\' && index + 1 < command.length &&
+                            command[index + 1] in "\"\\$`"
+                        ) {
+                            index++
+                        }
                         word.append(command[index])
                         index++
                     }
                 }
+
                 c == '\\' && index + 1 < command.length -> {
                     inWord = true
                     word.append(command[index + 1])
                     index++
                 }
+
                 c.isWhitespace() -> {
                     if (inWord) {
                         words += word.toString()
@@ -127,6 +130,7 @@ object CompileCommands {
                         inWord = false
                     }
                 }
+
                 else -> {
                     inWord = true
                     word.append(c)

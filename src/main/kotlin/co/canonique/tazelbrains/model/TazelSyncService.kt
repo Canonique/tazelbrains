@@ -1,71 +1,62 @@
 // SPDX-FileCopyrightText: 2026 Progmasoft <support@progmasoft.com>
+// SPDX-FileCopyrightText: 2026 Canonique <contact@canonique.co>
 // SPDX-License-Identifier: MIT
 
 package co.canonique.tazelbrains.model
 
-import com.intellij.build.DefaultBuildDescriptor
+import co.canonique.tazelbrains.TazelBundle
+import co.canonique.tazelbrains.TazelNotifications
+import co.canonique.tazelbrains.TazelTrust
+import co.canonique.tazelbrains.TazelUntrustedException
+import co.canonique.tazelbrains.build.TazelBuildReport
+import co.canonique.tazelbrains.cli.TazelCli
+import co.canonique.tazelbrains.cli.TazelInvocation
+import co.canonique.tazelbrains.cli.TazelUnavailableException
+import co.canonique.tazelbrains.settings.ProjectFileChangeAction
+import co.canonique.tazelbrains.settings.TazelProjectSettings
 import com.intellij.build.SyncViewManager
-import com.intellij.build.events.MessageEvent
-import com.intellij.build.events.impl.FailureResultImpl
-import com.intellij.build.events.impl.FileMessageEventImpl
-import com.intellij.build.events.impl.FinishBuildEventImpl
-import com.intellij.build.events.impl.MessageEventImpl
-import com.intellij.build.events.impl.OutputBuildEventImpl
-import com.intellij.build.events.impl.StartBuildEventImpl
-import com.intellij.build.events.impl.SuccessResultImpl
-import com.intellij.ide.trustedProjects.TrustedProjects
-import com.intellij.notification.NotificationGroupManager
-import com.intellij.notification.NotificationType
+import com.intellij.notification.Notification
 import com.intellij.openapi.Disposable
-import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.EDT
+import com.intellij.openapi.application.ModalityState
+import com.intellij.openapi.application.asContextElement
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
-import com.intellij.openapi.diagnostic.thisLogger
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.LocalFileSystem
-import com.intellij.util.messages.Topic
-import co.canonique.tazelbrains.cli.TazelCli
-import co.canonique.tazelbrains.cli.TazelNotFoundException
-import co.canonique.tazelbrains.protocol.Problem
-import co.canonique.tazelbrains.protocol.Severity
-import co.canonique.tazelbrains.protocol.TazelMessage
-import co.canonique.tazelbrains.protocol.MessageRenderer
-import co.canonique.tazelbrains.settings.TazelProjectSettings
+import com.intellij.openapi.wm.ToolWindowManager
+import com.intellij.platform.ide.progress.withBackgroundProgress
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.nio.file.Path
-
-/** Hears of every change of [SyncState]. */
-fun interface TazelSyncListener {
-    fun stateChanged(state: SyncState)
-
-    companion object {
-        @JvmField
-        @Topic.ProjectLevel
-        val TOPIC: Topic<TazelSyncListener> = Topic(TazelSyncListener::class.java, Topic.BroadcastDirection.NONE)
-    }
-}
 
 /**
  * Keeps the [TazelWorkspace] of the project: runs sync on request, one at a time (a new request cancels the one
- * running), shows it in the Sync tool window, and tells [TazelSyncListener]s.
+ * running), and shows it in the Sync tool window.
  *
  * Sync runs Tazel, and Tazel runs the project's `MODULE.csx` and `BUILD.csx` (C# scripts), so nothing runs in a
  * project the user has not trusted.
  */
 @Service(Service.Level.PROJECT)
-class TazelSyncService(private val project: Project, private val scope: CoroutineScope) : Disposable {
-    private val stateFlow = MutableStateFlow(initialState())
+class TazelSyncService(private val project: Project, private val scope: CoroutineScope) {
+    private val stateFlow = MutableStateFlow<SyncState>(SyncState.NotSynced)
     private var running: Job? = null
+    private var offer: Notification? = null
 
-    /** What the last learned about `tazel ide workspace` (null: not asked yet). Reset when the executable changes. */
+    /** Whether a module was found, so the tool window has something to show. */
     @Volatile
-    private var ideWorkspaceSupported: Boolean? = null
+    var moduleFound: Boolean = false
+        private set
 
     /** The current state. */
     val state: StateFlow<SyncState> get() = stateFlow.asStateFlow()
@@ -73,162 +64,148 @@ class TazelSyncService(private val project: Project, private val scope: Coroutin
     /** The last good model, if any. */
     val workspace: TazelWorkspace? get() = stateFlow.value.current
 
+    /** Calls [onState] on the event thread with the state now and at every change, until [parent] is disposed. */
+    fun observe(parent: Disposable, onState: (SyncState) -> Unit) {
+        val job = scope.launch(Dispatchers.EDT + ModalityState.any().asContextElement()) {
+            state.collect { onState(it) }
+        }
+        Disposer.register(parent) { job.cancel() }
+    }
+
     /**
      * Starts a sync; a sync that runs is cancelled first. [delayMillis] lets saves of several project files end in
      * one sync. Returns the job, so callers (and tests) can wait for it.
      */
-    fun requestSync(reason: String, delayMillis: Long = 0): Job? {
-        val root = TazelModuleRoot.find(project)
-        if (root == null) {
-            setState(SyncState.NotAModule)
-            return null
+    @Synchronized
+    fun requestSync(reason: String, delayMillis: Long = 0): Job {
+        val previous = running
+        previous?.cancel()
+        offer?.expire()
+        val job = scope.launch {
+            previous?.join()
+            delay(delayMillis)
+            sync(reason)
         }
-        if (!isTrusted()) {
-            setState(SyncState.Untrusted)
-            return null
-        }
+        running = job
+        return job
+    }
 
-        synchronized(this) {
-            running?.cancel()
-            val job = scope.launch {
-                if (delayMillis > 0) delay(delayMillis)
-                sync(root, reason)
+    /** Looks for the module again and lets the tool window appear when there is one. */
+    suspend fun findModule(): Path? {
+        val root = withContext(Dispatchers.IO) { TazelModuleRoot.find(project) }
+        moduleFound = root != null
+        if (root != null) {
+            ToolWindowManager.getInstance(project).invokeLater {
+                ToolWindowManager.getInstance(project).getToolWindow(TOOL_WINDOW_ID)?.isAvailable = true
             }
-            running = job
-            return job
+        }
+        return root
+    }
+
+    /** What the settings say happens when a `MODULE.csx` or `BUILD.csx` changed. */
+    fun projectFilesChanged() {
+        when (TazelProjectSettings.getInstance(project).state.onProjectFileChange) {
+            ProjectFileChangeAction.SYNC -> requestSync(TazelBundle.message("sync.reason.changed"), CHANGE_DELAY_MILLIS)
+            ProjectFileChangeAction.OFFER_SYNC -> scope.launch { offerSync() }
+            ProjectFileChangeAction.NOTHING -> Unit
         }
     }
 
-    /** Forgets what was learned about the executable; called when the settings change. */
-    fun executableChanged() {
-        ideWorkspaceSupported = null
+    private suspend fun offerSync() {
+        if (findModule() == null) return
+        synchronized(this) {
+            if (offer?.isExpired == false) return
+            offer = TazelNotifications.offerSync(project) { requestSync(TazelBundle.message("sync.reason.changed")) }
+        }
     }
 
-    private suspend fun sync(root: Path, reason: String) {
+    private suspend fun sync(reason: String) {
+        val root = findModule()
+        if (root == null) {
+            stateFlow.value = SyncState.NotAModule
+            return
+        }
+        if (!TazelTrust.isTrusted(project, root)) {
+            stateFlow.value = SyncState.Untrusted
+            return
+        }
+
         val previous = stateFlow.value.current
-        setState(SyncState.Syncing(previous))
-        val settings = TazelProjectSettings.getInstance(project).state
-        val database = TazelModuleRoot.compilationDatabase(root, settings.compilationDatabaseLocation)
-        val view = SyncView(project, root, reason)
-        view.start()
-
-        val cli = TazelCli.getInstance()
-        val loader = WorkspaceLoader(run = { invocation ->
-            view.output("> tazel ${invocation.toArguments().joinToString(" ")}\n")
-            cli.run(invocation, root) { message -> view.message(message) }
-        })
-
-        val result = try {
-            loader.load(
-                moduleRoot = root,
-                compilationDatabase = database,
-                mode = settings.mode?.takeIf { it.isNotBlank() },
-                platform = settings.platform?.takeIf { it.isNotBlank() },
-                ideWorkspaceSupported = ideWorkspaceSupported,
-            )
-        } catch (error: TazelNotFoundException) {
-            LoadResult.Failed(error.message ?: "tazel was not found", emptyList(), null)
-        } catch (error: java.io.IOException) {
-            LoadResult.Failed("sync failed: ${error.message}", emptyList(), ideWorkspaceSupported)
+        stateFlow.value = SyncState.Syncing(previous)
+        val report = TazelBuildReport(
+            SyncViewManager.createBuildProgress(project),
+            root,
+            TazelBundle.message("sync.title", reason),
+        ).start()
+        try {
+            val result = withBackgroundProgress(project, TazelBundle.message("sync.progress"), true) {
+                load(root, report)
+            }
+            stateFlow.value = apply(result, report, previous)
+        } catch (error: CancellationException) {
+            report.cancel()
+            stateFlow.value = previous?.let { SyncState.Synced(it) } ?: SyncState.NotSynced
+            throw error
+        } catch (error: TazelUnavailableException) {
+            stateFlow.value = failed(error.message.orEmpty(), report, previous)
+            TazelNotifications.tazelUnavailable(project, error.message.orEmpty())
+        } catch (error: TazelUntrustedException) {
+            report.fail(error.message.orEmpty())
+            stateFlow.value = SyncState.Untrusted
+        } catch (error: IOException) {
+            stateFlow.value = failed(error.toString(), report, previous)
+            TazelNotifications.syncFailed(project, error.toString())
         } catch (error: IllegalStateException) {
-            LoadResult.Failed("sync failed: ${error.message}", emptyList(), ideWorkspaceSupported)
+            stateFlow.value = failed(error.message.orEmpty(), report, previous)
+            TazelNotifications.syncFailed(project, error.message.orEmpty())
         }
+    }
 
+    private suspend fun load(root: Path, report: TazelBuildReport): LoadResult {
+        val location = TazelProjectSettings.getInstance(project).state.compilationDatabaseLocation
+        val database = TazelModuleRoot.compilationDatabase(root, location)
+        val cli = TazelCli.getInstance()
+        val loader = WorkspaceLoader(run = { invocation: TazelInvocation ->
+            report.command(invocation)
+            cli.run(project, invocation, root, onStderr = {
+                report.output(it, error = true)
+            }, onMessage = report::message)
+        })
+        return loader.load(root, database)
+    }
+
+    private fun apply(result: LoadResult, report: TazelBuildReport, previous: TazelWorkspace?): SyncState =
         when (result) {
             is LoadResult.Loaded -> {
-                ideWorkspaceSupported = result.ideWorkspaceSupported
-                LocalFileSystem.getInstance().refreshNioFiles(listOf(database))
-                view.finish(null, "${result.workspace.targets.size} targets, ${result.workspace.compileCommands.size} compile commands")
-                setState(SyncState.Synced(result.workspace))
+                result.workspace.compilationDatabase?.let { LocalFileSystem.getInstance().refreshNioFiles(listOf(it)) }
+                report.output(TazelBundle.message("sync.summary", result.workspace.targets.size) + "\n")
+                val warning = result.warning
+                if (warning != null) {
+                    warning.problems.forEach { report.problem(it) }
+                    report.warning(warning.message)
+                }
+                report.succeed()
+                SyncState.Synced(result.workspace, warning?.message)
             }
+
             is LoadResult.Failed -> {
-                ideWorkspaceSupported = result.ideWorkspaceSupported ?: ideWorkspaceSupported
-                view.finish(result, result.message)
-                setState(SyncState.Failed(result.message, result.problems, previous))
-                notifyFailure(result.message)
+                result.failure.problems.forEach { report.problem(it) }
+                TazelNotifications.syncFailed(project, result.failure.message)
+                failed(result.failure.message, report, previous)
             }
         }
-    }
 
-    private fun isTrusted(): Boolean = TrustedProjects.isProjectTrusted(project)
-
-    private fun initialState(): SyncState = SyncState.NotSynced
-
-    private fun setState(state: SyncState) {
-        stateFlow.value = state
-        if (project.isDisposed) return
-        ApplicationManager.getApplication().invokeLater({
-            if (!project.isDisposed) project.messageBus.syncPublisher(TazelSyncListener.TOPIC).stateChanged(state)
-        }, project.disposed)
-    }
-
-    private fun notifyFailure(message: String) {
-        NotificationGroupManager.getInstance()
-            .getNotificationGroup("Tazel")
-            .createNotification("Tazel sync failed", message, NotificationType.ERROR)
-            .notify(project)
-    }
-
-    override fun dispose() {
-        running?.cancel()
+    private fun failed(message: String, report: TazelBuildReport, previous: TazelWorkspace?): SyncState {
+        report.fail(message)
+        return SyncState.Failed(message, previous)
     }
 
     companion object {
+        const val TOOL_WINDOW_ID = "Tazel"
+
+        /** How long sync waits after a project file changed, for further changes. */
+        private const val CHANGE_DELAY_MILLIS = 500L
+
         fun getInstance(project: Project): TazelSyncService = project.service()
-    }
-}
-
-/** One sync, shown in the Sync tool window, with Tazel's messages and the problems they name. */
-private class SyncView(private val project: Project, private val root: Path, private val reason: String) {
-    private val id = Any()
-    private val manager get() = project.service<SyncViewManager>()
-
-    fun start() {
-        val descriptor = DefaultBuildDescriptor(id, "Tazel sync", root.toString(), System.currentTimeMillis())
-        manager.onEvent(id, StartBuildEventImpl(descriptor, "Syncing the Tazel module ($reason)"))
-    }
-
-    fun output(text: String) {
-        manager.onEvent(id, OutputBuildEventImpl(id, text, true))
-    }
-
-    fun message(message: TazelMessage) {
-        // Query and compdb output is data, not something to read: only messages for people are shown.
-        if (message is TazelMessage.Output || message is TazelMessage.Text) return
-        output(MessageRenderer.render(message))
-    }
-
-    fun finish(failure: LoadResult.Failed?, summary: String) {
-        failure?.problems?.forEach(::problem)
-        if (failure != null && failure.problems.isEmpty()) {
-            manager.onEvent(id, MessageEventImpl(id, MessageEvent.Kind.ERROR, "Tazel", failure.message, failure.message))
-        }
-        val result = if (failure == null) SuccessResultImpl() else FailureResultImpl(failure.message)
-        manager.onEvent(id, FinishBuildEventImpl(id, null, System.currentTimeMillis(), summary, result))
-    }
-
-    private fun problem(problem: Problem) {
-        val file = root.resolve(problem.file).toFile()
-        val kind = when (problem.severity) {
-            Severity.ERROR -> MessageEvent.Kind.ERROR
-            Severity.WARNING -> MessageEvent.Kind.WARNING
-            Severity.INFO -> MessageEvent.Kind.INFO
-        }
-        val title = (problem.code?.let { "$it: " } ?: "") + problem.message
-        manager.onEvent(
-            id,
-            FileMessageEventImpl(
-                id,
-                kind,
-                "Tazel",
-                title,
-                title,
-                com.intellij.build.FilePosition(file, problem.line - 1, (problem.column ?: 1) - 1),
-            ),
-        )
-    }
-
-    init {
-        thisLogger().debug("Tazel sync of $root: $reason")
     }
 }

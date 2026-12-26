@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Progmasoft <support@progmasoft.com>
+// SPDX-FileCopyrightText: 2026 Canonique <contact@canonique.co>
 // SPDX-License-Identifier: MIT
 
 package co.canonique.tazelbrains.protocol
@@ -16,7 +17,7 @@ import com.google.gson.JsonPrimitive
  * The parser never throws on input: a line that is not a JSON object is [TazelMessage.Text], an object without a
  * string `kind` or with fields of the wrong type is [TazelMessage.Unknown]. Tazel's output is untrusted input to the
  * IDE (a project file can make Tazel print anything), so the size of a line is bounded by [MAX_LINE_CHARS] before it
- * is parsed; a longer line is rejected rather than truncated, as Next.md §17.2 asks of machine-readable outputs.
+ * is parsed; a longer line is rejected rather than truncated.
  */
 object JsonlParser {
     /** The longest line parsed: 16 MiB of characters, the limit Tazel itself puts on one IPC message. */
@@ -43,7 +44,9 @@ object JsonlParser {
             return TazelMessage.Text(line)
         }
 
-        val kind = element.string("kind") ?: return TazelMessage.Text(line)
+        // Read without [string]: a "kind" of another type makes the line no message, not an error.
+        val kind = (element.get("kind") as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.asString
+            ?: return TazelMessage.Text(line)
         return try {
             toMessage(kind, element) ?: TazelMessage.Unknown(kind, trimmed)
         } catch (_: WrongFieldException) {
@@ -57,9 +60,22 @@ object JsonlParser {
 
     private fun toMessage(kind: String, o: JsonObject): TazelMessage? = when (kind) {
         "status" -> TazelMessage.Status(o.required("text"))
-        "action" -> TazelMessage.Action(o.int("done") ?: 0, o.int("total") ?: 0, o.required("description"), o.string("output"))
-        "action-failed" -> TazelMessage.ActionFailed(o.required("description"), o.strings("command"), o.string("output"))
+
+        "action" -> TazelMessage.Action(
+            o.int("done") ?: 0,
+            o.int("total") ?: 0,
+            o.required("description"),
+            o.string("output"),
+        )
+
+        "action-failed" -> TazelMessage.ActionFailed(
+            o.required("description"),
+            o.strings("command"),
+            o.string("output"),
+        )
+
         "error" -> TazelMessage.Error(o.string("code"), o.required("message"), o.string("help"))
+
         "diagnostic" -> TazelMessage.Diagnostic(
             code = o.string("code"),
             message = o.required("message"),
@@ -70,13 +86,21 @@ object JsonlParser {
             label = o.string("label"),
             help = o.string("help"),
         )
+
         "warning" -> TazelMessage.Warning(o.required("message"))
+
         "success" -> TazelMessage.Success(o.required("message"))
+
         "test" -> TazelMessage.Test(o.required("label"), TestStatus.of(o.string("status")), o.double("seconds"))
+
         "test-summary" -> TazelMessage.TestSummary(o.int("passed") ?: 0, o.int("failed") ?: 0, o.int("total") ?: 0)
+
         "test-log" -> TazelMessage.TestLog(o.required("label"), o.string("log") ?: "")
+
         "output" -> TazelMessage.Output(o.required("text"))
+
         "table" -> TazelMessage.Table(o.strings("columns"), o.rows("rows"))
+
         else -> null
     }
 

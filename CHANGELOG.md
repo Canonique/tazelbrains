@@ -1,0 +1,20 @@
+<!-- SPDX-FileCopyrightText: 2026 Canonique <contact@canonique.co> -->
+<!-- SPDX-License-Identifier: MIT -->
+
+# Changelog
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [0.1.0-alpha.1] - Unreleased
+
+### Added
+
+- Highlighting, brace matching, commenting and folding for `MODULE.csx` and `BUILD.csx`.
+- Sync of the module's targets and compilation database, in trusted projects only, with an offer to sync again when
+  project files change.
+- The Tazel tool window, with build, run, test and navigation actions.
+- Run configurations for build, test, run and coverage, and gutter icons beside target declarations.
+- Compiler, linker and Tazel errors in the Build and Sync windows.
+- Test results in the test view, one entry for each test target.
+- Settings for the path of `tazel`, the module directory, syncing, further arguments and the compilation database.

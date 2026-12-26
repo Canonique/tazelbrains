@@ -1,20 +1,21 @@
 // SPDX-FileCopyrightText: 2026 Progmasoft <support@progmasoft.com>
+// SPDX-FileCopyrightText: 2026 Canonique <contact@canonique.co>
 // SPDX-License-Identifier: MIT
 
 package co.canonique.tazelbrains.lang
 
+import co.canonique.tazelbrains.TazelIcons
 import com.intellij.extapi.psi.PsiFileBase
 import com.intellij.lang.Language
 import com.intellij.openapi.fileTypes.FileType
 import com.intellij.openapi.fileTypes.LanguageFileType
 import com.intellij.psi.FileViewProvider
-import co.canonique.tazelbrains.TazelIcons
 import javax.swing.Icon
 
 /**
- * The language of Tazel's project files, `MODULE.csx` and `BUILD.csx`: C# scripts (Next.md §9). The plugin's own
- * lexer gives highlighting, brace matching and the run gutter; completion, errors and navigation come from the C#
- * language server through LSP4IJ, which this language is mapped to with the language id `csharp`.
+ * The language of Tazel's project files, `MODULE.csx` and `BUILD.csx`: C# scripts. The plugin's own lexer gives
+ * highlighting, brace matching, folding and the run gutter; it does not know C# beyond that, so there is no
+ * completion and no error checking.
  */
 object TazelScriptLanguage : Language("TazelScript") {
     private fun readResolve(): Any = TazelScriptLanguage

@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Progmasoft <support@progmasoft.com>
+// SPDX-FileCopyrightText: 2026 Canonique <contact@canonique.co>
 // SPDX-License-Identifier: MIT
 
 package co.canonique.tazelbrains.protocol
@@ -6,9 +7,9 @@ package co.canonique.tazelbrains.protocol
 /**
  * One message of `tazel --message-format=jsonl`: one JSON object per line, `{"kind":"...", ...}`.
  *
- * The kinds and fields are those Tazel 0.6.0 writes (`src/Progmasoft.Tazel/Output/Reporter.cs`); absent fields are
- * left out by Tazel, so every field that is not always present is nullable here. A kind this plugin does not know
- * becomes [Unknown], never an error, so a newer Tazel does not break an older plugin.
+ * The kinds and fields are those Tazel 0.8 writes; absent fields are left out by Tazel, so every field that is not
+ * always present is nullable here. A kind this plugin does not know becomes [Unknown], never an error, so a newer
+ * Tazel does not break an older plugin.
  */
 sealed interface TazelMessage {
     /** The `kind` field. */

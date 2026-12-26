@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Progmasoft <support@progmasoft.com>
+// SPDX-FileCopyrightText: 2026 Canonique <contact@canonique.co>
 // SPDX-License-Identifier: MIT
 
 package co.canonique.tazelbrains.lang
@@ -50,7 +51,8 @@ object TargetDeclarations {
             val nameToken = tokens[index + 4]
             if (nameToken.first != CsToken.STRING) continue
             val name = plainStringValue(text.substring(nameToken.second, nameToken.third)) ?: continue
-            found += TargetDeclaration(text.substring(familyStart, familyEnd), kind, name, nameToken.second, nameToken.third)
+            found +=
+                TargetDeclaration(text.substring(familyStart, familyEnd), kind, name, nameToken.second, nameToken.third)
         }
         return found
     }
