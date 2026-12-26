@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Progmasoft <support@progmasoft.com>
+// SPDX-FileCopyrightText: 2026 Canonique <contact@canonique.co>
 // SPDX-License-Identifier: MIT
 
 package co.canonique.tazelbrains.protocol
@@ -32,8 +33,6 @@ data class TazelTarget(
     val kind: String,
     val location: SourceLocation?,
     val dependencies: List<String>,
-    /** Sources of the target, when the workspace description gives them (docs/tazel-contract.md); else empty. */
-    val sources: List<String> = emptyList(),
 ) {
     /** The family before the dot (`CC`, `Zig`, `ObjectiveC`, ...). */
     val family: String get() = kind.substringBefore('.', "")
@@ -41,7 +40,7 @@ data class TazelTarget(
     /** Whether `tazel test` runs it: its kind ends in `.Test`. */
     val isTest: Boolean get() = kind.endsWith(".Test")
 
-    /** Whether `tazel run` takes it: an executable (TargetSelection.md: `tazel run` takes exactly one bin target). */
+    /** Whether `tazel run` takes it as a program: an executable (`tazel run` also takes a test). */
     val isExecutable: Boolean get() = kind.endsWith(".Executable")
 }
 
@@ -83,10 +82,7 @@ object QueryTargets {
         val dependencies = (o.get("dependencies") as? JsonArray)
             ?.mapNotNull { (it as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.asString }
             .orEmpty()
-        val sources = (o.get("sources") as? JsonArray)
-            ?.mapNotNull { (it as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.asString }
-            .orEmpty()
-        return TazelTarget(label, kind, SourceLocation.parse(o.text("location")), dependencies, sources)
+        return TazelTarget(label, kind, SourceLocation.parse(o.text("location")), dependencies)
     }
 
     private fun JsonObject.text(name: String): String? =

@@ -1,0 +1,66 @@
+# SPDX-FileCopyrightText: 2026 Canonique <contact@canonique.co>
+# SPDX-License-Identifier: MIT
+
+name: CI
+
+# Style, tests with coverage, the plugin's ZIP and the JetBrains Plugin Verifier. The tests against the installed
+# `tazel` are skipped here, since the runner has none.
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build, Test and Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the Gradle wrapper
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+
+      - name: Check the code style
+        run: ./gradlew --no-daemon ktlintCheck
+
+      - name: Run the tests
+        run: ./gradlew --no-daemon test koverXmlReport koverLog
+
+      - name: Build the API documentation
+        run: ./gradlew --no-daemon dokkaGenerate
+
+      - name: Build the plugin
+        run: ./gradlew --no-daemon buildPlugin verifyPluginProjectConfiguration verifyPluginStructure
+
+      - name: Verify the plugin
+        run: ./gradlew --no-daemon verifyPlugin -PverifyCLion=2026.3.1
+
+      - name: Keep the plugin and the reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tazelbrains
+          path: |
+            build/distributions/*.zip
+            build/reports/kover/report.xml
+            build/reports/pluginVerifier
+            build/reports/tests
+          if-no-files-found: warn

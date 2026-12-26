@@ -1,0 +1,6 @@
+<!-- SPDX-FileCopyrightText: 2026 Canonique <contact@canonique.co> -->
+<!-- SPDX-License-Identifier: MIT -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" fill="none">
+  <path d="M3.5 1.5H9.5L12.5 4.5V14.5H3.5V1.5Z" stroke="#6C707E"/>
+  <path d="M5.5 7H10.5V8.6H8.8V12H7.2V8.6H5.5V7Z" fill="#3574F0"/>
+</svg>

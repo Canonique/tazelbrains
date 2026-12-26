@@ -1,0 +1,112 @@
+<!-- SPDX-FileCopyrightText: 2026 Canonique <contact@canonique.co> -->
+<!-- SPDX-License-Identifier: MIT -->
+<idea-plugin>
+  <id>co.canonique.tazelbrains</id>
+  <name>TazelBrains</name>
+  <vendor email="contact@canonique.co" url="https://tazel.net">Canonique</vendor>
+
+  <description><![CDATA[
+    <p><b>Tazel. Now on IntelliJ-based IDEs.</b></p>
+    <p>Tazel, the build system for C, C++, Objective-C and Zig, in your IDE.</p>
+    <ul>
+      <li>Highlighting, brace matching, commenting and folding for <code>MODULE.csx</code> and <code>BUILD.csx</code>.</li>
+      <li>A Tazel tool window with the packages and targets of the module.</li>
+      <li>Build, run, test and coverage run configurations, with gutter icons beside target declarations.</li>
+      <li>Compiler and Tazel errors in the Build window, leading to file, line and column.</li>
+      <li>Test results in the test view, one entry for each test target.</li>
+    </ul>
+    <p>Needs Tazel 0.8.0 or later, installed separately. Reading project files runs their code, so Tazel is run only
+    in trusted projects.</p>
+    <p>There is no code completion or error checking inside <code>MODULE.csx</code> and <code>BUILD.csx</code> yet.</p>
+  ]]></description>
+
+  <change-notes><![CDATA[
+    <p>0.1.0-alpha.1, the first release:</p>
+    <ul>
+      <li>Project files: highlighting, brace matching, commenting and folding.</li>
+      <li>Sync, the Tazel tool window and the settings page.</li>
+      <li>Build, run, test and coverage run configurations and gutter icons.</li>
+      <li>Errors in the Build window and test results in the test view.</li>
+    </ul>
+  ]]></change-notes>
+
+  <depends>com.intellij.modules.platform</depends>
+  <dependencies>
+    <module name="intellij.platform.buildView"/>
+    <module name="intellij.platform.testRunner"/>
+    <module name="intellij.platform.smRunner"/>
+  </dependencies>
+
+  <resource-bundle>messages.TazelBundle</resource-bundle>
+
+  <extensions defaultExtensionNs="com.intellij">
+    <fileType name="Tazel Project File" language="TazelScript"
+              implementationClass="co.canonique.tazelbrains.lang.TazelScriptFileType" fieldName="INSTANCE"
+              fileNames="MODULE.csx;BUILD.csx"/>
+    <lang.parserDefinition language="TazelScript"
+                           implementationClass="co.canonique.tazelbrains.lang.TazelScriptParserDefinition"/>
+    <lang.syntaxHighlighterFactory language="TazelScript"
+                                   implementationClass="co.canonique.tazelbrains.lang.TazelScriptHighlighterFactory"/>
+    <lang.commenter language="TazelScript" implementationClass="co.canonique.tazelbrains.lang.TazelScriptCommenter"/>
+    <lang.braceMatcher language="TazelScript"
+                       implementationClass="co.canonique.tazelbrains.lang.TazelScriptBraceMatcher"/>
+    <lang.foldingBuilder language="TazelScript"
+                         implementationClass="co.canonique.tazelbrains.editor.TazelFoldingBuilder"/>
+    <runLineMarkerContributor language="TazelScript"
+                              implementationClass="co.canonique.tazelbrains.editor.TazelRunLineMarkerContributor"/>
+
+    <configurationType implementation="co.canonique.tazelbrains.run.TazelRunConfigurationType"/>
+    <runConfigurationProducer implementation="co.canonique.tazelbrains.run.TazelRunConfigurationProducer"/>
+    <programRunner implementation="co.canonique.tazelbrains.run.TazelProgramRunner"/>
+
+    <toolWindow id="Tazel" anchor="right" icon="/icons/toolWindow.svg"
+                factoryClass="co.canonique.tazelbrains.ui.TazelToolWindowFactory"/>
+    <notificationGroup id="Tazel" displayType="BALLOON" bundle="messages.TazelBundle" key="notification.group"/>
+    <projectConfigurable parentId="tools" id="co.canonique.tazelbrains.settings" bundle="messages.TazelBundle"
+                         key="settings.title" instance="co.canonique.tazelbrains.settings.TazelConfigurable"/>
+    <postStartupActivity implementation="co.canonique.tazelbrains.TazelStartupActivity"/>
+  </extensions>
+
+  <applicationListeners>
+    <listener class="co.canonique.tazelbrains.TazelTrustListener"
+              topic="com.intellij.ide.trustedProjects.TrustedProjectsListener"/>
+  </applicationListeners>
+  <projectListeners>
+    <listener class="co.canonique.tazelbrains.TazelProjectFileListener"
+              topic="com.intellij.openapi.vfs.newvfs.BulkFileListener"/>
+  </projectListeners>
+
+  <actions>
+    <action id="Tazel.Sync" class="co.canonique.tazelbrains.ui.TazelSyncAction" icon="AllIcons.Actions.Refresh">
+      <add-to-group group-id="ToolsMenu" anchor="last"/>
+    </action>
+    <action id="Tazel.BuildTarget" class="co.canonique.tazelbrains.ui.TazelBuildTargetAction"
+            icon="AllIcons.Actions.Compile"/>
+    <action id="Tazel.RunTarget" class="co.canonique.tazelbrains.ui.TazelRunTargetAction"
+            icon="AllIcons.Actions.Execute"/>
+    <action id="Tazel.TestTarget" class="co.canonique.tazelbrains.ui.TazelTestTargetAction"
+            icon="AllIcons.RunConfigurations.TestState.Run_run"/>
+    <action id="Tazel.OpenDeclaration" class="co.canonique.tazelbrains.ui.TazelOpenDeclarationAction"
+            icon="AllIcons.Actions.EditSource"/>
+    <action id="Tazel.Settings" class="co.canonique.tazelbrains.ui.TazelSettingsAction"
+            icon="AllIcons.General.Settings"/>
+
+    <group id="Tazel.ToolWindow.Toolbar">
+      <reference ref="Tazel.Sync"/>
+      <separator/>
+      <reference ref="Tazel.BuildTarget"/>
+      <reference ref="Tazel.RunTarget"/>
+      <reference ref="Tazel.TestTarget"/>
+      <separator/>
+      <reference ref="Tazel.OpenDeclaration"/>
+      <reference ref="Tazel.Settings"/>
+    </group>
+    <group id="Tazel.ToolWindow.Popup">
+      <reference ref="Tazel.BuildTarget"/>
+      <reference ref="Tazel.RunTarget"/>
+      <reference ref="Tazel.TestTarget"/>
+      <separator/>
+      <reference ref="Tazel.OpenDeclaration"/>
+    </group>
+  </actions>
+</idea-plugin>

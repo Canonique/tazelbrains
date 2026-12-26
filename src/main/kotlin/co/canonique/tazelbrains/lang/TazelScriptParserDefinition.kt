@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Progmasoft <support@progmasoft.com>
+// SPDX-FileCopyrightText: 2026 Canonique <contact@canonique.co>
 // SPDX-License-Identifier: MIT
 
 package co.canonique.tazelbrains.lang
@@ -17,10 +18,7 @@ import com.intellij.psi.tree.IElementType
 import com.intellij.psi.tree.IFileElementType
 import com.intellij.psi.tree.TokenSet
 
-/**
- * A flat tree: the file holds its tokens. The C# language server owns the real syntax; this tree only gives the IDE
- * leaves to hang highlighting, brace matching and run markers on.
- */
+/** A flat tree: the file holds its tokens, leaves to hang highlighting, brace matching and run markers on. */
 class TazelScriptParserDefinition : ParserDefinition {
     override fun createLexer(project: Project?): Lexer = TazelScriptLexer()
 

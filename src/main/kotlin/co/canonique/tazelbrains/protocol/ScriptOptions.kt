@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Progmasoft <support@progmasoft.com>
+// SPDX-FileCopyrightText: 2026 Canonique <contact@canonique.co>
 // SPDX-License-Identifier: MIT
 
 package co.canonique.tazelbrains.protocol
@@ -13,9 +14,11 @@ import com.google.gson.JsonPrimitive
 data class GlobalsType(val assemblyPath: String, val typeName: String)
 
 /**
- * The script options of one project file (`MODULE.csx`, `BUILD.csx`, `toolchains/BUILD.csx`), from
- * `tazel ide script-options <file>` (proposed, docs/tazel-contract.md §3): what Tazel's ScriptHost compiles that file
- * with, plugins included. The plugin hands them to the Progmasoft C# Language Server as `roslyn/scriptOptions`.
+ * What Tazel compiles one project file (`MODULE.csx`, `BUILD.csx`, `toolchains/BUILD.csx`) with: references, imports
+ * and a globals type, plugins included, as the `roslyn/scriptOptions` notification carries them.
+ *
+ * Tazel 0.8 has no command that prints this, and nothing in the plugin asks for it yet. It is kept for the C# support
+ * of a later release, which will use the Canonique C# Language Server.
  */
 data class ScriptOptions(
     val file: String,
@@ -26,7 +29,7 @@ data class ScriptOptions(
     val globalsType: GlobalsType?,
     val fingerprint: String?,
 ) {
-    /** The parameters of the `roslyn/scriptOptions` notification for [documentUri] (progmasoft-csls docs). */
+    /** The parameters of the `roslyn/scriptOptions` notification for [documentUri]. */
     fun toNotificationParams(documentUri: String): JsonObject {
         val options = JsonObject()
         options.add("metadataReferences", JsonArray().also { array -> references.forEach(array::add) })
@@ -99,7 +102,8 @@ data class ScriptOptions(
         private fun JsonObject.text(name: String): String? =
             (get(name) as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.asString
 
-        private fun JsonObject.texts(name: String): List<String> =
-            (get(name) as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.asString }.orEmpty()
+        private fun JsonObject.texts(name: String): List<String> = (get(name) as? JsonArray)?.mapNotNull {
+            (it as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.asString
+        }.orEmpty()
     }
 }

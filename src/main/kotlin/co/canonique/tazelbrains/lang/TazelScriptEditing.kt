@@ -1,4 +1,5 @@
 // SPDX-FileCopyrightText: 2026 Progmasoft <support@progmasoft.com>
+// SPDX-FileCopyrightText: 2026 Canonique <contact@canonique.co>
 // SPDX-License-Identifier: MIT
 
 package co.canonique.tazelbrains.lang
@@ -37,7 +38,7 @@ object TazelScriptColors {
     val BAD_CHARACTER = createTextAttributesKey("TAZEL_BAD_CHARACTER", HighlighterColors.BAD_CHARACTER)
 }
 
-/** Lexer-based highlighting; the language server's semantic tokens add to it when it runs. */
+/** Lexer-based highlighting. */
 class TazelScriptHighlighter : SyntaxHighlighterBase() {
     override fun getHighlightingLexer(): Lexer = TazelScriptLexer()
 
@@ -64,7 +65,8 @@ class TazelScriptHighlighter : SyntaxHighlighterBase() {
 
 /** Gives the IDE [TazelScriptHighlighter]. */
 class TazelScriptHighlighterFactory : SyntaxHighlighterFactory() {
-    override fun getSyntaxHighlighter(project: Project?, virtualFile: VirtualFile?): SyntaxHighlighter = TazelScriptHighlighter()
+    override fun getSyntaxHighlighter(project: Project?, virtualFile: VirtualFile?): SyntaxHighlighter =
+        TazelScriptHighlighter()
 }
 
 /** `//` and `/* */`, for Comment with Line Comment / Block Comment. */

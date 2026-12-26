@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Progmasoft <support@progmasoft.com>
+// SPDX-FileCopyrightText: 2026 Canonique <contact@canonique.co>
 // SPDX-License-Identifier: MIT
 
 package co.canonique.tazelbrains.protocol
 
 /**
- * A Tazel label, as in Bazel (TargetSelection.md): `//dir:name`, `//:name`, `@repo//dir:name`; `//dir` names the
+ * A Tazel label, as in Bazel: `//dir:name`, `//:name`, `@repo//dir:name`; `//dir` names the
  * target `dir`'s last segment. The plugin only builds labels for the main module, from the place of a `BUILD.csx`,
  * and reads the canonical labels Tazel prints; patterns (`//...`) are not labels.
  */
@@ -59,7 +60,13 @@ data class Label(val repository: String?, val packagePath: String, val name: Str
          */
         fun packageOf(relativeDirectory: String): String? {
             val normalized = relativeDirectory.replace('\\', '/').trim('/')
-            return if (packagePart.matches(normalized) && !normalized.split('/').any { it == "." || it == ".." }) normalized else null
+            return if (packagePart.matches(normalized) &&
+                !normalized.split('/').any { it == "." || it == ".." }
+            ) {
+                normalized
+            } else {
+                null
+            }
         }
 
         /**

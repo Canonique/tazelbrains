@@ -1,12 +1,31 @@
 // SPDX-FileCopyrightText: 2026 Progmasoft <support@progmasoft.com>
+// SPDX-FileCopyrightText: 2026 Canonique <contact@canonique.co>
 // SPDX-License-Identifier: MIT
 
 package co.canonique.tazelbrains.lang
 
 /** The kinds of token [CSharpScanner] tells apart. */
 enum class CsToken {
-    WHITE_SPACE, LINE_COMMENT, BLOCK_COMMENT, DIRECTIVE, STRING, CHARACTER, NUMBER, IDENTIFIER, KEYWORD,
-    LPAREN, RPAREN, LBRACE, RBRACE, LBRACKET, RBRACKET, DOT, COMMA, SEMICOLON, OPERATOR, BAD_CHARACTER,
+    WHITE_SPACE,
+    LINE_COMMENT,
+    BLOCK_COMMENT,
+    DIRECTIVE,
+    STRING,
+    CHARACTER,
+    NUMBER,
+    IDENTIFIER,
+    KEYWORD,
+    LPAREN,
+    RPAREN,
+    LBRACE,
+    RBRACE,
+    LBRACKET,
+    RBRACKET,
+    DOT,
+    COMMA,
+    SEMICOLON,
+    OPERATOR,
+    BAD_CHARACTER,
 }
 
 /**
@@ -19,33 +38,56 @@ enum class CsToken {
  * strings of their own), raw `"""..."""` with any number of quotes and `$`s, and UTF-8 literals (`"..."u8`).
  */
 class CSharpScanner(private val text: CharSequence, private val end: Int = text.length) {
+    private var holeDepth = 0
+
     /** Reads the token at [start]; returns its kind and its end offset. [start] must be below [end]. */
     fun scan(start: Int): Pair<CsToken, Int> {
         val c = text[start]
         return when {
             c.isWhitespace() -> CsToken.WHITE_SPACE to skipWhile(start) { it.isWhitespace() }
+
             c == '/' && peek(start + 1) == '/' -> CsToken.LINE_COMMENT to lineEnd(start)
+
             c == '/' && peek(start + 1) == '*' -> CsToken.BLOCK_COMMENT to blockCommentEnd(start)
+
             c == '#' && isLineStart(start) -> CsToken.DIRECTIVE to lineEnd(start)
+
             isStringStart(start) -> CsToken.STRING to stringEnd(start)
+
             c == '\'' -> CsToken.CHARACTER to characterEnd(start)
+
             c.isDigit() || (c == '.' && peek(start + 1)?.isDigit() == true) -> CsToken.NUMBER to numberEnd(start)
-            c == '@' && peek(start + 1)?.let(::isIdentifierStart) == true -> CsToken.IDENTIFIER to identifierEnd(start + 1)
+
+            c == '@' && peek(start + 1)?.let(::isIdentifierStart) == true ->
+                CsToken.IDENTIFIER to
+                    identifierEnd(start + 1)
+
             isIdentifierStart(c) -> {
                 val stop = identifierEnd(start)
                 val word = text.subSequence(start, stop).toString()
                 (if (word in TazelTokenTypes.KEYWORDS) CsToken.KEYWORD else CsToken.IDENTIFIER) to stop
             }
+
             c == '(' -> CsToken.LPAREN to start + 1
+
             c == ')' -> CsToken.RPAREN to start + 1
+
             c == '{' -> CsToken.LBRACE to start + 1
+
             c == '}' -> CsToken.RBRACE to start + 1
+
             c == '[' -> CsToken.LBRACKET to start + 1
+
             c == ']' -> CsToken.RBRACKET to start + 1
+
             c == '.' -> CsToken.DOT to start + 1
+
             c == ',' -> CsToken.COMMA to start + 1
+
             c == ';' -> CsToken.SEMICOLON to start + 1
+
             c in OPERATOR_CHARS -> CsToken.OPERATOR to skipWhile(start) { it in OPERATOR_CHARS }
+
             else -> CsToken.BAD_CHARACTER to start + 1
         }
     }
@@ -132,9 +174,13 @@ class CSharpScanner(private val text: CharSequence, private val end: Int = text.
         }
         val quotes = skipWhile(index) { it == '"' } - index
         val stop = when {
-            quotes >= 3 -> rawStringEnd(index, quotes, dollars)
-            quotes == 2 && !verbatim -> index + 2 // "" is an empty string
             verbatim -> verbatimEnd(index + 1, dollars > 0)
+
+            quotes >= 3 -> rawStringEnd(index, quotes, dollars)
+
+            quotes == 2 -> index + 2
+
+            // "" is an empty string
             else -> regularEnd(index + 1, dollars > 0)
         }
         // A UTF-8 string literal: "..."u8.
@@ -146,13 +192,17 @@ class CSharpScanner(private val text: CharSequence, private val end: Int = text.
         while (index < end) {
             when (text[index]) {
                 '\\' -> index += 2
+
                 '"' -> return index + 1
+
                 '\n', '\r' -> return index
+
                 '{' -> index = when {
                     !interpolated -> index + 1
                     peek(index + 1) == '{' -> index + 2
                     else -> holeEnd(index + 1)
                 }
+
                 else -> index++
             }
         }
@@ -164,11 +214,13 @@ class CSharpScanner(private val text: CharSequence, private val end: Int = text.
         while (index < end) {
             when (text[index]) {
                 '"' -> if (peek(index + 1) == '"') index += 2 else return index + 1
+
                 '{' -> index = when {
                     !interpolated -> index + 1
                     peek(index + 1) == '{' -> index + 2
                     else -> holeEnd(index + 1)
                 }
+
                 else -> index++
             }
         }
@@ -194,20 +246,39 @@ class CSharpScanner(private val text: CharSequence, private val end: Int = text.
 
     /** The end of an interpolation hole that starts after its `{`: braces nest, strings inside are skipped. */
     private fun holeEnd(start: Int): Int {
+        // A hostile file can nest strings in holes without end; past this depth the rest of the text is one token.
+        if (holeDepth >= MAX_HOLE_DEPTH) return end
+        holeDepth++
+        try {
+            return braceEnd(start)
+        } finally {
+            holeDepth--
+        }
+    }
+
+    private fun braceEnd(start: Int): Int {
         var depth = 1
         var index = start
         while (index < end) {
             val c = text[index]
             when {
-                c == '{' -> { depth++; index++ }
+                c == '{' -> {
+                    depth++
+                    index++
+                }
+
                 c == '}' -> {
                     depth--
                     index++
                     if (depth == 0) return index
                 }
+
                 isStringStart(index) -> index = stringEnd(index)
+
                 c == '\'' -> index = characterEnd(index)
+
                 c == '\n' || c == '\r' -> index++
+
                 else -> index++
             }
         }
@@ -219,5 +290,7 @@ class CSharpScanner(private val text: CharSequence, private val end: Int = text.
 
         /** `$$$@"` at most: more prefix characters than that is not a string start. */
         private const val MAX_PREFIX = 8
+
+        private const val MAX_HOLE_DEPTH = 32
     }
 }
