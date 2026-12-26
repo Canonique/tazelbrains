@@ -8,7 +8,8 @@
 TazelBrains brings [Tazel](https://github.com/Canonique/tazel), a build system for C, C++, Objective-C and Zig, into the
 IDEs that are based on the IntelliJ Platform.
 
-**Alpha.** The first release, `0.1.0-alpha.1`, is not published yet.
+**Alpha.** The first releases are in the channel `alpha` of
+[JetBrains Marketplace](https://plugins.jetbrains.com/plugin/37822-tazelbrains).
 
 ## Needs
 
