@@ -103,6 +103,12 @@ intellijPlatform {
 }
 
 tasks {
+    // Whoever gets the plugin gets its license with it.
+    processResources {
+        from("LICENSE.txt", "PATENTS.md") { into("META-INF") }
+        from("LICENSES") { into("META-INF/LICENSES") }
+    }
+
     test {
         // The platform test framework needs a headless AWT and its own temp/system directories.
         systemProperty("java.awt.headless", "true")
