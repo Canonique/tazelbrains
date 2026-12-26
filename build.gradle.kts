@@ -105,7 +105,8 @@ intellijPlatform {
 tasks {
     // Whoever gets the plugin gets its license with it.
     processResources {
-        from("LICENSE.txt", "PATENTS.md") { into("META-INF") }
+        from("LICENSE.txt") { into("META-INF") }
+        from("PATENTS.md") { into("META-INF") }
         from("LICENSES") { into("META-INF/LICENSES") }
     }
 
