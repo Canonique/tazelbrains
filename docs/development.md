@@ -43,8 +43,8 @@ disable TazelBrains on the Plugins page of the sandbox IDE.
 | `cli` | Finding and running `tazel`, its command lines and version. |
 | `protocol` | Readers of what Tazel and compilers print: messages, labels, targets, problems, the compilation database. |
 | `model` | The module root, the workspace model and sync. |
-| `lang` | The scanner, lexer and highlighting of project files. |
-| `editor` | Folding, target declarations and gutter icons. |
+| `lang` | The scanner, lexer and highlighting of project files; the lexers and editing support of the text files. |
+| `editor` | Folding, target declarations, gutter icons and the check of the text files. |
 | `run` | Run configurations, the process handler, the test view. |
 | `build` | Reporting to the Build and Sync windows. |
 | `ui` | The tool window and its actions. |
@@ -57,11 +57,32 @@ Rules the code keeps:
 - What a process prints and what a project names is untrusted: its size is bounded, and network paths are not opened.
 - Texts the user sees are in `messages/TazelBundle.properties`.
 
+## The Text Files
+
+Tazel has three syntaxes: the one of `tazel_options.txt`, `tazel_custom.txt`, `tazel_envs.txt` and the two files of the
+Ferme, the one of `tazel_registries.txt`, and the one of `.tazelignore`. Each lexer follows Tazel's parser of its syntax
+(`CustomLexer` with `ConfigurationParser` and `ConditionReader`, `RegistryLexer`, `IgnoreFile` with `Gitignore`); when
+Tazel's changes, change it too. The lexers have no list of options, and never fail: they cover every character.
+
+`TazelTextCheck` runs one command of Tazel in the directory of the file, always with `--nooptions`:
+
+| File | Command |
+| --- | --- |
+| `tazel_options.txt` | `options validate --local` |
+| `tazel_custom.txt` | `custom-cmds validate --local` |
+| `tazel_envs.txt` | `envs validate --local` |
+| `tazel_registries.txt` | `log registries` |
+| `.tazelignore` | `ignore validate` |
+
+Tazel reads the disk, so a file with unsaved changes has no marks: saving it starts the check. The plugin neither saves
+the file for this nor checks a copy, which would not find the files it includes. Only a `diagnostic` that names the file
+itself is marked; the plugin ends a run after 20 seconds.
+
 ## Tests
 
 Platform tests make a project on disk and use `FakeTazel`, a shell script that answers as Tazel does, so they need a
 POSIX system. When Tazel's output changes, check the fake against the real program: `RealTazelTest` and
-`RealTazelInTheIdeTest` do that for the commands the plugin runs.
+`RealTazelInTheIdeTest` do that for the commands the plugin runs, and `RealTazelTextFilesTest` for the checks.
 
 Headless tests trust every project. A test of the trust check calls `distrust()` of `TazelPlatformTestCase`.
 

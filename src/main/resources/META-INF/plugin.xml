@@ -10,6 +10,8 @@
     <p>Tazel, the build system for C, C++, Objective-C and Zig, in your IDE.</p>
     <ul>
       <li>Highlighting, brace matching, commenting and folding for <code>MODULE.csx</code> and <code>BUILD.csx</code>.</li>
+      <li>Highlighting, commenting, folding and Tazel's own error messages for its text files, such as
+        <code>tazel_options.txt</code> and <code>.tazelignore</code>.</li>
       <li>A Tazel tool window with the packages and targets of the module.</li>
       <li>Build, run, test and coverage run configurations, with gutter icons beside target declarations.</li>
       <li>Compiler and Tazel errors in the Build window, leading to file, line and column.</li>
@@ -25,6 +27,8 @@
     <ul>
       <li>The icon is Tazel's leopard.</li>
       <li>The plugin's file holds its license.</li>
+      <li>Tazel's text files are highlighted, commented, folded and, in trusted projects, checked by Tazel when
+        saved.</li>
     </ul>
     <p>0.1.0-alpha.1, the first release:</p>
     <ul>
@@ -60,6 +64,50 @@
     <runLineMarkerContributor language="TazelScript"
                               implementationClass="co.canonique.tazelbrains.editor.TazelRunLineMarkerContributor"/>
 
+    <fileType name="Tazel Configuration File" language="TazelConfig"
+              implementationClass="co.canonique.tazelbrains.lang.TazelConfigFileType" fieldName="INSTANCE"
+              fileNames="tazel_options.txt;tazel_custom.txt;tazel_envs.txt;ferme_options.txt;ferme_worker_options.txt"/>
+    <fileType name="Tazel Registries File" language="TazelRegistries"
+              implementationClass="co.canonique.tazelbrains.lang.TazelRegistriesFileType" fieldName="INSTANCE"
+              fileNames="tazel_registries.txt"/>
+    <fileType name="Tazel Ignore File" language="TazelIgnore"
+              implementationClass="co.canonique.tazelbrains.lang.TazelIgnoreFileType" fieldName="INSTANCE"
+              fileNames=".tazelignore"/>
+
+    <lang.parserDefinition language="TazelConfig"
+                           implementationClass="co.canonique.tazelbrains.lang.TazelConfigParserDefinition"/>
+    <lang.syntaxHighlighterFactory language="TazelConfig"
+                                   implementationClass="co.canonique.tazelbrains.lang.TazelConfigHighlighterFactory"/>
+    <lang.commenter language="TazelConfig"
+                    implementationClass="co.canonique.tazelbrains.lang.TazelTextCommenter"/>
+    <lang.braceMatcher language="TazelConfig"
+                       implementationClass="co.canonique.tazelbrains.lang.TazelConfigBraceMatcher"/>
+    <lang.quoteHandler language="TazelConfig" implementationClass="co.canonique.tazelbrains.lang.TazelConfigQuoteHandler"/>
+    <lang.foldingBuilder language="TazelConfig"
+                         implementationClass="co.canonique.tazelbrains.editor.TazelTextFoldingBuilder"/>
+    <externalAnnotator language="TazelConfig" implementationClass="co.canonique.tazelbrains.editor.TazelValidateAnnotator"/>
+
+    <lang.parserDefinition language="TazelRegistries"
+                           implementationClass="co.canonique.tazelbrains.lang.TazelRegistriesParserDefinition"/>
+    <lang.syntaxHighlighterFactory language="TazelRegistries"
+                                   implementationClass="co.canonique.tazelbrains.lang.TazelRegistriesHighlighterFactory"/>
+    <lang.commenter language="TazelRegistries"
+                    implementationClass="co.canonique.tazelbrains.lang.TazelTextCommenter"/>
+    <lang.quoteHandler language="TazelRegistries" implementationClass="co.canonique.tazelbrains.lang.TazelRegistriesQuoteHandler"/>
+    <lang.foldingBuilder language="TazelRegistries"
+                         implementationClass="co.canonique.tazelbrains.editor.TazelTextFoldingBuilder"/>
+    <externalAnnotator language="TazelRegistries" implementationClass="co.canonique.tazelbrains.editor.TazelValidateAnnotator"/>
+
+    <lang.parserDefinition language="TazelIgnore"
+                           implementationClass="co.canonique.tazelbrains.lang.TazelIgnoreParserDefinition"/>
+    <lang.syntaxHighlighterFactory language="TazelIgnore"
+                                   implementationClass="co.canonique.tazelbrains.lang.TazelIgnoreHighlighterFactory"/>
+    <lang.commenter language="TazelIgnore"
+                    implementationClass="co.canonique.tazelbrains.lang.TazelIgnoreCommenter"/>
+    <lang.foldingBuilder language="TazelIgnore"
+                         implementationClass="co.canonique.tazelbrains.editor.TazelTextFoldingBuilder"/>
+    <externalAnnotator language="TazelIgnore" implementationClass="co.canonique.tazelbrains.editor.TazelValidateAnnotator"/>
+
     <configurationType implementation="co.canonique.tazelbrains.run.TazelRunConfigurationType"/>
     <runConfigurationProducer implementation="co.canonique.tazelbrains.run.TazelRunConfigurationProducer"/>
     <programRunner implementation="co.canonique.tazelbrains.run.TazelProgramRunner"/>
@@ -78,6 +126,8 @@
   </applicationListeners>
   <projectListeners>
     <listener class="co.canonique.tazelbrains.TazelProjectFileListener"
+              topic="com.intellij.openapi.vfs.newvfs.BulkFileListener"/>
+    <listener class="co.canonique.tazelbrains.editor.TazelTextSaveListener"
               topic="com.intellij.openapi.vfs.newvfs.BulkFileListener"/>
   </projectListeners>
 
