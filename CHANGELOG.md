@@ -8,6 +8,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [0.1.0-alpha.2] - Unreleased
 
+### Added
+
+- File types, highlighting, commenting, folding, bracket matching and quotes for `tazel_options.txt`,
+  `tazel_custom.txt`, `tazel_envs.txt`, `tazel_registries.txt`, `.tazelignore`, `ferme_options.txt` and
+  `ferme_worker_options.txt`.
+- Mistakes in those files marked at their place when a file is saved, as Tazel reports them, in trusted projects only.
+  The files of the Ferme are not checked.
+
 ### Changed
 
 - The icon is Tazel's leopard.

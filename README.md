@@ -22,6 +22,11 @@ IDEs that are based on the IntelliJ Platform.
 
 - **`MODULE.csx` and `BUILD.csx`:** highlighting, brace matching, commenting and folding. Other `.csx` files are left
   alone.
+- **Tazel's text files:** `tazel_options.txt`, `tazel_custom.txt`, `tazel_envs.txt`, `tazel_registries.txt`,
+  `.tazelignore`, `ferme_options.txt` and `ferme_worker_options.txt`, by name: highlighting, commenting and folding (of
+  `.if` ... `.end` too), brackets and quotes. Other `.txt` files stay plain text.
+- **Mistakes in the text files:** when a file is saved, Tazel's own check of its kind reads it, and what Tazel reports
+  is marked at its place with its help. It runs nothing of the module.
 - **Sync:** reads the targets of the module of the nearest `MODULE.csx` when the project opens or when asked, and writes
   `compile_commands.json` (by default in `.tazel/ide/`). When a project file changes, a notification offers to sync.
 - **The Tazel tool window:** packages and targets with their kind. A double click opens the declaration; the toolbar and
@@ -36,6 +41,12 @@ IDEs that are based on the IntelliJ Platform.
 ## What Does Not Work Yet
 
 - No completion, error checking or navigation inside `MODULE.csx` and `BUILD.csx`.
+- No completion or navigation in the text files, such as from `.include` to the file.
+- A text file is checked only when saved, and Tazel reports one mistake at a time. The files of the Ferme are not
+  checked: Tazel has no command for it.
+- `tazel_registries.txt` is checked only where Tazel reads it: beside `MODULE.csx`, or in `$TAZEL_HOME/User/`. A
+  mistake in another `.tazelignore` of the module can keep Tazel from reaching the one that is open.
+- A file outside the project, such as those in `$TAZEL_HOME`, is checked only if its directory is trusted.
 - No debugger.
 - The test view has one entry for each test target, not for each test case inside it, and the entries appear when all
   tests have run: Tazel reports them then.
